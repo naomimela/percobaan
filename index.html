@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Absensi Siswa Digital</title>
+    
+    <style>
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            margin: 0; 
+            padding: 20px; 
+            background-color: #e9ecef; /* Warna latar belakang lembut */
+        }
+        .container { 
+            max-width: 450px; 
+            margin: 0 auto; 
+            background: white; 
+            padding: 30px; 
+            border-radius: 15px; 
+            box-shadow: 0 8px 16px rgba(0,0,0,0.1); 
+        }
+        h2 { 
+            text-align: center; 
+            color: #007bff; 
+            margin-bottom: 30px; 
+            border-bottom: 2px solid #007bff;
+            padding-bottom: 10px;
+        }
+        label { 
+            display: block; 
+            margin-bottom: 8px; 
+            font-weight: 600; 
+            color: #333; 
+        }
+        input[type="text"] { 
+            width: 100%; 
+            padding: 12px; 
+            margin-bottom: 20px; 
+            border: 1px solid #ced4da; 
+            border-radius: 8px; 
+            box-sizing: border-box;
+            transition: border-color 0.3s;
+        }
+        input[type="text"]:focus {
+            border-color: #007bff;
+            outline: none;
+        }
+        button { 
+            width: 100%; 
+            padding: 15px; 
+            border: none; 
+            border-radius: 8px; 
+            color: white; 
+            font-size: 16px; 
+            cursor: pointer; 
+            margin-top: 10px; 
+            transition: background-color 0.3s, transform 0.1s; 
+        }
+        button:active {
+            transform: scale(0.99);
+        }
+        #btnDatang { background-color: #28a745; }
+        #btnPulang { background-color: #dc3545; }
+        #btnDatang:hover { background-color: #218838; }
+        #btnPulang:hover { background-color: #c82333; }
+        
+        /* Gaya untuk area kamera dan pratinjau */
+        video, canvas { 
+            display: block; 
+            width: 100%; 
+            max-height: 350px; 
+            border-radius: 10px; 
+            margin-bottom: 15px; 
+            background: #f8f9fa;
+            border: 1px solid #ddd;
+        }
+        #captureButton, #sendButton {
+            background-color: #6c757d;
+            margin-top: 0;
+        }
+        #captureButton:hover, #sendButton:hover {
+            background-color: #5a6268;
+        }
+
+        #feedback { 
+            text-align: center; 
+            margin-top: 25px; 
+            font-weight: bold; 
+            padding: 12px; 
+            border-radius: 8px; 
+            min-height: 20px;
+        }
+        .hidden { 
+            display: none; 
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>📷 Absensi Siswa Digital</h2>
+        
+        <form id="attendanceForm">
+            <label for="namaSiswa">Nama Siswa:</label>
+            <input type="text" id="namaSiswa" required placeholder="Masukkan Nama Lengkap Anda">
+
+            <div id="cameraArea" class="hidden">
+                <label style="margin-top: 20px;">Foto Selfie Bukti Kehadiran:</label>
+                <video id="video" autoplay></video>
+                <canvas id="canvas" class="hidden"></canvas>
+                
+                <button type="button" id="captureButton">Ambil Foto</button>
+                <button type="button" id="sendButton" class="hidden">Kirim Absensi & Foto</button>
+            </div>
+            
+            <button type="button" id="btnDatang" onclick="startAbsen('DATANG')">ABSEN DATANG</button>
+            <button type="button" id="btnPulang" onclick="startAbsen('PULANG')">ABSEN PULANG</button>
+            
+            <input type="hidden" id="statusAbsen">
+        </form>
+
+        <div id="feedback"></div>
+    </div>
+
+    <script>
+        // **!!! PENTING: GANTI DENGAN URL DEPLOYED GOOGLE APPS SCRIPT ANDA !!!**
+        const GOOGLE_SCRIPT_URL = 'GANTI_DENGAN_URL_DEPLOYED_GOOGLE_APPS_SCRIPT_ANDA';
+
+        const form = document.getElementById('attendanceForm');
+        const video = document.getElementById('video');
+        const canvas = document.getElementById('canvas');
+        const cameraArea = document.getElementById('cameraArea');
+        const captureButton = document.getElementById('captureButton');
+        const sendButton = document.getElementById('sendButton');
+        const feedback = document.getElementById('feedback');
+        const namaSiswaInput = document.getElementById('namaSiswa'); // Mengambil elemen input nama
+        let currentStatus = '';
+        let mediaStream = null;
+
+        // --- Fungsi Helper untuk Feedback ---
+        function showFeedback(message, color) {
+            feedback.innerHTML = message; // Menggunakan innerHTML untuk support bold
+            feedback.style.backgroundColor = color;
+            feedback.style.color = (color === '#ffc0cb' || color === '#fff3cd') ? '#664d03' : '#0f5132'; // Atur warna teks agar kontras
+            if (color === '#ffc0cb') feedback.style.color = '#842029';
+        }
+
+        // 1. Memulai Proses Absensi (Menampilkan Kamera)
+        function startAbsen(status) {
+            currentStatus = status;
+            document.getElementById('statusAbsen').value = status;
+            showFeedback(`Proses Absen **${status}** dimulai...`, '#fff3cd');
+
+            // Validasi Nama Siswa sederhana
+            if (!namaSiswaInput.value.trim()) {
+                showFeedback('Harap masukkan **Nama Siswa** terlebih dahulu.', '#ffc0cb');
+                return;
+            }
+
+            // Tampilkan area kamera dan mulai streaming
+            cameraArea.classList.remove('hidden');
+            captureButton.classList.remove('hidden');
+            sendButton.classList.add('hidden');
+            
+            // Matikan stream lama jika ada
+            if (mediaStream) {
+                mediaStream.getTracks().forEach(track => track.stop());
+            }
+
+            // Akses kamera
+            navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } })
+                .then(stream => {
+                    mediaStream = stream;
+                    video.srcObject = stream;
+                    video.classList.remove('hidden');
+                    canvas.classList.add('hidden');
+                })
+                .catch(err => {
+                    showFeedback('Gagal mengakses kamera. Pastikan izin kamera diberikan.', '#ffc0cb');
+                    console.error("Error accessing camera: ", err);
+                });
+        }
+
+        // 2. Mengambil Foto (Capture)
+        captureButton.addEventListener('click', () => {
+            if (!mediaStream) return;
+
+            // Set ukuran canvas
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            const context = canvas.getContext('2d');
+            
+            // Gambar frame video ke canvas
+            context.drawImage(video, 0, 0, canvas.width, canvas.height);
+            
+            // Hentikan stream kamera
+            mediaStream.getTracks().forEach(track => track.stop());
+            
+            // Tampilkan foto hasil capture dan tombol kirim
+            video.classList.add('hidden');
+            canvas.classList.remove('hidden');
+            captureButton.classList.add('hidden');
+            sendButton.classList.remove('hidden');
+            showFeedback('Foto berhasil diambil. Klik "**Kirim Absensi & Foto**".', '#d4edda');
+        });
+
+        // 3. Mengirim Data ke Google Apps Script
+        sendButton.addEventListener('click', () => {
+            showFeedback('Mengirim data... Mohon tunggu.', '#fff3cd');
+            
+            const namaSiswaValue = namaSiswaInput.value.trim(); 
+            const photoDataURL = canvas.toDataURL('image/jpeg', 0.8);
+            
+            const postData = {
+                nama_siswa: namaSiswaValue, 
+                status: currentStatus,
+                waktu_absen: new Date().toLocaleTimeString('id-ID'),
+                photo_data: photoDataURL 
+            };
+            
+            sendButton.disabled = true;
+
+            fetch(GOOGLE_SCRIPT_URL, {
+                method: 'POST',
+                mode: 'no-cors', 
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(postData)
+            })
+            .then(() => {
+                showFeedback(`Absensi **${currentStatus}** untuk **${postData.nama_siswa}** BERHASIL dicatat!`, '#d4edda');
+                
+                // Reset tampilan setelah berhasil
+                form.reset();
+                cameraArea.classList.add('hidden');
+                sendButton.classList.add('hidden');
+                sendButton.disabled = false;
+                
+                mediaStream = null; 
+            })
+            .catch(error => {
+                showFeedback('Gagal mengirim data. Cek koneksi atau URL GAS Anda.', '#ffc0cb');
+                console.error('Error:', error);
+                sendButton.disabled = false;
+            });
+        });
+    </script>
+</body>
+</html>
