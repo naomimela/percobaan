@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kuis Akuntansi Komputer (Kirim ke Google Sheet)</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f4f7f9;
+            color: #333;
+            line-height: 1.6;
+            padding: 20px;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: #fff;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+        h1 {
+            color: #0056b3;
+            text-align: center;
+            border-bottom: 2px solid #0056b3;
+            padding-bottom: 10px;
+            margin-bottom: 20px;
+        }
+        .question-card, #intro-section {
+            border: 1px solid #ddd;
+            padding: 20px;
+            margin-bottom: 20px;
+            border-radius: 6px;
+            background-color: #ffffff;
+            transition: opacity 0.3s ease-in-out; 
+        }
+        .question-text {
+            font-size: 1.15em;
+            font-weight: bold;
+            margin-bottom: 15px;
+            color: #2c3e50;
+        }
+        .options label {
+            display: block;
+            background: #f9f9f9;
+            padding: 10px 15px;
+            margin-bottom: 8px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            border: 1px solid #eee;
+        }
+        .options label:hover {
+            background-color: #e9e9e9;
+        }
+        .options input[type="radio"] {
+            margin-right: 10px;
+        }
+        .action-btn, .start-btn {
+            display: block;
+            width: 100%;
+            padding: 12px;
+            background-color: #28a745;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 1em;
+            margin-top: 15px;
+            transition: background-color 0.3s;
+        }
+        .action-btn:hover, .start-btn:hover {
+            background-color: #1e7e34;
+        }
+        .hidden {
+            display: none;
+        }
+        #score-section {
+            text-align: center;
+            font-size: 1.2em;
+            margin-top: 20px;
+            padding: 20px;
+            border: 2px solid #0056b3;
+            background-color: #e9f7ff;
+            border-radius: 8px;
+        }
+        #intro-section input[type="text"] {
+            width: 98%;
+            padding: 10px;
+            margin-top: 5px;
+            margin-bottom: 10px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+        .status-message {
+            margin-top: 10px;
+            padding: 10px;
+            border-radius: 4px;
+            background-color: #ffc;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Kuis Akuntansi Komputer (25 Soal)</h1>
+
+    <div id="intro-section">
+        <h2>Masukkan Data Siswa</h2>
+        <label for="studentName">Nama Siswa:</label>
+        <input type="text" id="studentName" placeholder="Ketik nama lengkap Anda" required>
+        <p>Setelah menekan Mulai, kuis akan berjalan otomatis. Skor hanya ditampilkan di akhir.</p>
+        <button id="start-quiz" class="start-btn">Mulai Kuis Sekarang!</button>
+    </div>
+
+    <div id="quiz-container" class="hidden">
+        </div>
+
+    <div id="score-section" class="hidden">
+        <h2>🎉 Kuis Selesai! 🎉</h2>
+        <p>Anda telah menyelesaikan 25 soal.</p>
+        <p>Skor Akhir Anda: <span id="final-score">0</span> / <span id="total-possible-score">100</span></p>
+        <div id="submission-status" class="status-message hidden"></div>
+        <button id="send-score-btn" class="action-btn">Kirim Skor ke Google Sheet</button>
+        <button id="restart-quiz" class="action-btn" style="background-color: #6c757d;">Ulangi Kuis</button>
+    </div>
+</div>
+
+<script>
+    // *******************************************************************
+    // GANTI URL INI DENGAN URL WEB APP GOOGLE APPS SCRIPT ANDA
+    const GOOGLE_APP_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxBMM3FVImk9hGsmgxLucrzJpUdMspbJgUdc_Z8f6pbK191LFBdVx1hmW4g_Z_2blIr/exec";
+    // *******************************************************************
+
+    const quizData = [
+        /* Data kuis 25 soal */
+        { q: "Program komputer akuntansi digunakan untuk…", options: ["A. Menggambar komik", "B. Mengedit video", "C. Mencatat transaksi keuangan", "D. Membuat game", "E. Menyimpan foto"], correct: 2 },
+        { q: "Fitur “Input Transaksi” biasanya dipakai untuk…", options: ["A. Menambah musik", "B. Mengetik puisi", "C. Memasukkan data pembelian atau penjualan", "D. Mengubah tampilan monitor", "E. Mengecilkan ukuran file"], correct: 2 },
+        { q: "Jika kamu salah memasukkan angka, langkah yang tepat adalah…", options: ["A. Tutup laptop dan pura-pura lupa", "B. Menghapus aplikasi", "C. Edit atau koreksi data", "D. Mematikan komputer mendadak", "E. Kirim ke temen supaya dia yang benerin"], correct: 2 },
+        { q: "Menu “Laporan Keuangan” biasanya menampilkan…", options: ["A. Cuaca", "B. Nilai ujian", "C. Ringkasan transaksi", "D. Daftar game", "E. Wallpaper laptop"], correct: 2 },
+        { q: "Akun Kas termasuk jenis…", options: ["A. Utang", "B. Aset", "C. Modal", "D. Pendapatan", "E. Beban"], correct: 1 },
+        { q: "Saat mencatat transaksi penjualan, data yang harus diinput adalah…", options: ["A. Warna favorit penjual", "B. Jumlah barang dan harga", "C. Foto barang", "D. Lagu yang diputar", "E. Tanggal ulang tahun pembeli"], correct: 1 },
+        { q: "Program akuntansi mempermudah pekerjaan karena…", options: ["A. Bisa bikin kopi", "B. Menghitung otomatis", "C. Menghapus pekerjaan rumah", "D. Berfungsi sebagai game", "E. Mengurangi berat tas"], correct: 1 },
+        { q: "Jika komputer tiba-tiba error saat input data, apa tindakan paling masuk akal?", options: ["A. Banting meja", "B. Restart program", "C. Matikan listrik rumah", "D. Tinggalkan semuanya", "E. Teriak “Apa sih!” ke monitor"], correct: 1 },
+        { q: "“Balance” pada laporan berarti…", options: ["A. Tarian trend", "B. Keadaan seimbang antara debit dan kredit", "C. Nama minuman", "D. Jenis akun baru", "E. Jumlah siswa di kelas"], correct: 1 },
+        { q: "Fitur “Backup Data” berguna untuk…", options: ["A. Menyimpan cadangan data", "B. Menghitung tinggi badan", "C. Mencari alamat rumah", "D. Mengganti background", "E. Membuat gambar animasi"], correct: 0 },
+        { q: "Jika transaksi pembelian salah dicatat sebagai penjualan, dampaknya adalah…", options: ["A. Laporan jadi kacau", "B. Komputer marah", "C. Keyboard rusak", "D. Angin berhembus kencang", "E. Monitor jadi gelap"], correct: 0 },
+        { q: "Untuk memulai pekerjaan, langkah pertama biasanya adalah…", options: ["A. Buka aplikasi akuntansi", "B. Buka lemari", "C. Buka game", "D. Buka pintu", "E. Buka catatan harian"], correct: 0 },
+        { q: "Setelah input transaksi, kamu harus…", options: ["A. Langsung tidur", "B. Mengecek kembali kebenaran data", "C. Share ke media sosial", "D. Menghapus data", "E. Pindah aplikasi"], correct: 1 },
+        { q: "Jika total debit dan kredit tidak seimbang, artinya…", options: ["A. Semua benar", "B. Ada kesalahan input", "C. Tidak perlu diperbaiki", "D. Komputer terlalu lambat", "E. Datanya kekurangan warna"], correct: 1 },
+        { q: "Menu “Setting” biasanya dipakai untuk…", options: ["A. Mengatur preferensi aplikasi", "B. Mengisi saldo e-wallet", "C. Mengubah foto profil", "D. Mengedit musik", "E. Menghapus folder rahasia"], correct: 0 },
+        { q: "Kamu harus memilih akun “Beban” saat…", options: ["A. Membayar listrik", "B. Menerima uang saku", "C. Mendapat hadiah", "D. Menjual barang", "E. Membeli es krim gratis"], correct: 0 },
+        { q: "Jika kamu ingin memastikan laporan benar, kamu harus…", options: ["A. Membacanya sambil merem", "B. Mengecek ulang transaksi", "C. Menghindari data", "D. Mencetak tanpa lihat", "E. Menebak angka"], correct: 1 },
+        { q: "Aplikasi akuntansi membantu pegawai karena…", options: ["A. Mengurangi salah hitung manual", "B. Menambah followers", "C. Membuat koneksi Wi-Fi lebih cepat", "D. Mengubah suara", "E. Membuat animasi"], correct: 0 },
+        { q: "Ketika input transaksi pembelian ATK, akun yang dipakai adalah…", options: ["A. Pendapatan", "B. Beban", "C. Aset", "D. Utang", "E. Modal"], correct: 1 },
+        { q: "Untuk menemukan letak kesalahan laporan, kamu bisa menggunakan fitur…", options: ["A. History atau Riwayat", "B. Filter foto", "C. Recorder", "D. Screenshot otomatis", "E. Mode malam"], correct: 0 },
+        { q: "Skenario: Data penjualan tidak muncul di laporan. Tindakan terbaik…", options: ["A. Menyalahkan temen", "B. Cek apakah transaksi sudah disimpan", "C. Ganti laptop", "D. Menghapus semua laporan", "E. Menunggu keajaiban"], correct: 1 },
+        { q: "Jika ingin mempercepat pekerjaan, strategi paling tepat adalah…", options: ["A. Memasukkan data dengan teliti", "B. Menginput asal-asalan", "C. Mengabaikan kesalahan", "D. Memperbanyak tab game", "E. Tidur siang lama"], correct: 0 },
+        { q: "Analisis: Dua laporan menunjukkan angka berbeda. Kemungkinan masalah…", options: ["A. Data ganda atau salah input", "B. Laptop cemburu", "C. Aplikasi tersinggung", "D. Keyboard kurang bersih", "E. Ruangan terlalu dingin"], correct: 0 },
+        { q: "Kamu diminta membuat laporan akhir bulan. Hal pertama yang harus dipastikan adalah…", options: ["A. Semua transaksi sudah masuk", "B. Kipas angin menyala", "C. Musik sesuai mood", "D. Keyboard wangi", "E. Lampu berkedip"], correct: 0 },
+        { q: "Ketika menyusun laporan, kamu menemukan transaksi hilang. Yang paling logis…", options: ["A. Cari di fitur pencarian", "B. Panik maksimal", "C. Buka browser cari meme", "D. Tutup file", "E. Fitnah system"], correct: 0 }
+    ];
+
+    let currentQuestionIndex = 0;
+    let score = 0;
+    const MAX_SCORE = 100;
+    let studentName = '';
+
+    const introSection = document.getElementById('intro-section');
+    const quizContainer = document.getElementById('quiz-container');
+    const scoreSection = document.getElementById('score-section');
+    const finalScore = document.getElementById('final-score');
+    const totalPossibleScore = document.getElementById('total-possible-score');
+    const restartButton = document.getElementById('restart-quiz');
+    const startButton = document.getElementById('start-quiz');
+    const studentNameInput = document.getElementById('studentName');
+    const sendScoreBtn = document.getElementById('send-score-btn');
+    const submissionStatus = document.getElementById('submission-status');
+    
+    // --- FUNGSI KUIS ---
+
+    function loadQuestion() {
+        quizContainer.style.opacity = '0'; 
+        
+        setTimeout(() => {
+            if (currentQuestionIndex >= quizData.length) {
+                showScore();
+                return;
+            }
+
+            const qData = quizData[currentQuestionIndex];
+            const questionNumber = currentQuestionIndex + 1;
+
+            let optionsHtml = qData.options.map((option, index) => {
+                const labelChar = String.fromCharCode(65 + index);
+                
+                return `
+                    <label for="q${questionNumber}opt${index}">
+                        <input type="radio" name="answer" value="${index}" id="q${questionNumber}opt${index}" 
+                               onclick="selectAnswer(${currentQuestionIndex}, ${index})">
+                        ${labelChar}. ${option.substring(3)}
+                    </label>
+                `;
+            }).join('');
+
+            quizContainer.innerHTML = `
+                <div class="question-card" id="q${questionNumber}">
+                    <p class="question-text">${questionNumber}/${quizData.length}. ${qData.q}</p>
+                    <div class="options">
+                        ${optionsHtml}
+                    </div>
+                </div>
+            `;
+            quizContainer.style.opacity = '1';
+        }, 300);
+    }
+
+    // Fungsi selectAnswer tidak perlu dideklarasikan sebagai 'window.selectAnswer' lagi
+    // karena semua sudah di dalam DOMContentLoaded (kecuali ada alasan kuat untuk deklarasi global)
+    function selectAnswer(qIndex, selectedValue) { 
+        // Nonaktifkan semua pilihan setelah dipilih
+        document.querySelectorAll(`input[name="answer"]`).forEach(radio => radio.disabled = true);
+        
+        const qData = quizData[qIndex];
+        
+        if (selectedValue === qData.correct) {
+            score += 4;
+        }
+        
+        setTimeout(nextQuestion, 500); 
+    }
+
+    function nextQuestion() {
+        currentQuestionIndex++;
+        loadQuestion();
+    }
+
+    function showScore() {
+        quizContainer.classList.add('hidden');
+        scoreSection.classList.remove('hidden');
+        finalScore.textContent = score;
+        totalPossibleScore.textContent = MAX_SCORE;
+        submissionStatus.classList.add('hidden'); 
+        sendScoreBtn.disabled = false; 
+        sendScoreBtn.textContent = 'Kirim Skor ke Google Sheet';
+    }
+    
+    // --- FUNGSI KIRIM DATA KE GOOGLE SHEET ---
+    async function sendScoreToGoogleSheet() {
+        if (GOOGLE_APP_SCRIPT_URL.includes ("GANTI DENGAN URL")) {
+            alert("ERROR: Mohon ganti GOOGLE_APP_SCRIPT_URL di kode Anda terlebih dahulu.");
+            return;
+        }
+
+        sendScoreBtn.disabled = true;
+        sendScoreBtn.textContent = 'Mengirim...';
+        submissionStatus.classList.remove('hidden');
+        submissionStatus.className = 'status-message';
+        submissionStatus.textContent = 'Mencoba mengirim data...';
+        
+        const formData = new URLSearchParams();
+        formData.append('nama', studentName);
+        formData.append('skor', score);
+
+        try {
+            const response = await fetch(GOOGLE_APP_SCRIPT_URL, {
+                method: 'POST',
+                mode: 'no-cors', 
+                body: formData
+            });
+
+            submissionStatus.className = 'status-message';
+            submissionStatus.style.backgroundColor = '#d4edda';
+            submissionStatus.style.color = '#155724';
+            submissionStatus.textContent = `Sukses! Nilai ${score} untuk ${studentName} berhasil dicatat.`;
+            sendScoreBtn.textContent = 'Skor Sudah Terkirim ✅';
+
+        } catch (error) {
+            submissionStatus.className = 'status-message';
+            submissionStatus.style.backgroundColor = '#f8d7da';
+            submissionStatus.style.color = '#721c24';
+            submissionStatus.textContent = `Gagal mengirim data. Cek koneksi & URL Apps Script. Error: ${error.message}`;
+            sendScoreBtn.disabled = false;
+            sendScoreBtn.textContent = 'Coba Kirim Ulang';
+        }
+    }
+
+    function restartQuiz() {
+        currentQuestionIndex = 0;
+        score = 0;
+        studentName = '';
+        studentNameInput.value = '';
+        quizContainer.classList.add('hidden');
+        scoreSection.classList.add('hidden');
+        introSection.classList.remove('hidden');
+    }
+
+    // --- EVENT LISTENERS AWAL (Dipanggil setelah DOM dimuat) ---
+    document.addEventListener('DOMContentLoaded', () => {
+        totalPossibleScore.textContent = MAX_SCORE;
+
+        // Kunci Perbaikan: Panggil fungsi kuis dari sini
+        startButton.addEventListener('click', () => {
+            const name = studentNameInput.value.trim();
+            if (name) {
+                studentName = name;
+                introSection.classList.add('hidden');
+                quizContainer.classList.remove('hidden');
+                // Panggil fungsi kuis
+                loadQuestion(); 
+            } else {
+                alert("Mohon masukkan Nama Siswa untuk memulai kuis.");
+            }
+        });
+
+        // Pastikan fungsi ini dapat diakses oleh elemen HTML yang dibuat dinamis
+        window.selectAnswer = selectAnswer; 
+
+        sendScoreBtn.addEventListener('click', sendScoreToGoogleSheet);
+        restartButton.addEventListener('click', restartQuiz); // Tambahkan event listener untuk tombol restart
+    });
+</script>
+
+</body>
+</html>
